@@ -1,6 +1,7 @@
 package com.checkinout.CheckInOut.service;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,7 +21,7 @@ public class AttendanceService {
     @Autowired
     private UserRepository userRepository;
 
-    public String handleAttendanceToggle(String emailId, String lat, String lon, String type) {
+    public String handleAttendanceToggle(String emailId, String lat, String lon, String type, String clientTime) {
         Optional<User> userOpt = userRepository.findByEmailId(emailId);
         if (userOpt.isEmpty()) {
             return "User not found.";
@@ -44,10 +45,21 @@ public class AttendanceService {
             if ("CHECKED_IN".equals(currentStatus)) {
                 return "Already checked in.";
             }
+
+            LocalDateTime actionTime = LocalDateTime.now();
+            if (clientTime != null && !clientTime.trim().isEmpty()) {
+                try {
+                    DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd hh:mm:ss a");
+                    actionTime = LocalDateTime.parse(clientTime, formatter);
+                } catch (Exception e) {
+                    System.out.println("Invalid client time format: " + clientTime);
+                }
+            }
+
             // Perform check-in
             Attendance attendance = new Attendance();
             attendance.setUser(user);
-            attendance.setCheckInTime(LocalDateTime.now());
+            attendance.setCheckInTime(actionTime);
             attendance.setCheckInLat(lat);
             attendance.setCheckInLon(lon);
             attendance.setStatus("CHECKED_IN");
@@ -55,14 +67,29 @@ public class AttendanceService {
             attendanceRepository.save(attendance);
             return "Check-in successful.";
         } else if ("checkout".equalsIgnoreCase(type)) {
-            if ("CHECKED_OUT".equals(currentStatus)) {
-                return "Already checked out.";
+            LocalDateTime actionTime = LocalDateTime.now();
+            if (clientTime != null && !clientTime.trim().isEmpty()) {
+                try {
+                    DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd hh:mm:ss a");
+                    actionTime = LocalDateTime.parse(clientTime, formatter);
+                } catch (Exception e) {
+                    System.out.println("Invalid client time format: " + clientTime);
+                }
             }
+
+            if ("CHECKED_OUT".equals(currentStatus)) {
+                Optional<Attendance> latestOpt = attendanceRepository.findTopByUserOrderByCheckInTimeDesc(user);
+                if (latestOpt.isPresent() && latestOpt.get().getCheckInTime().toLocalDate().equals(actionTime.toLocalDate())) {
+                    return "Already checked out.";
+                }
+                return "Not yet checked in today.";
+            }
+
             // Perform check-out
             Optional<Attendance> activeOpt = attendanceRepository.findTopByUserAndCheckOutTimeIsNullOrderByCheckInTimeDesc(user);
             if (activeOpt.isPresent()) {
                 Attendance attendance = activeOpt.get();
-                attendance.setCheckOutTime(LocalDateTime.now());
+                attendance.setCheckOutTime(actionTime);
                 attendance.setCheckOutLat(lat);
                 attendance.setCheckOutLon(lon);
                 attendance.setStatus("CHECKED_OUT");

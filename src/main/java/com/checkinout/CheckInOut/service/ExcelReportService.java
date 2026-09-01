@@ -12,6 +12,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
@@ -24,7 +25,16 @@ public class ExcelReportService {
     @Transactional(readOnly = true)
     public ByteArrayInputStream generateExcelReport() {
         List<Attendance> attendances = attendanceRepository.findAllByOrderByCheckInTimeDesc();
+        return buildExcelReport(attendances);
+    }
 
+    @Transactional(readOnly = true)
+    public ByteArrayInputStream generateExcelReport(LocalDateTime start, LocalDateTime end) {
+        List<Attendance> attendances = attendanceRepository.findByCheckInTimeBetweenOrderByCheckInTimeDesc(start, end);
+        return buildExcelReport(attendances);
+    }
+
+    private ByteArrayInputStream buildExcelReport(List<Attendance> attendances) {
         try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet sheet = workbook.createSheet("Attendances");
 

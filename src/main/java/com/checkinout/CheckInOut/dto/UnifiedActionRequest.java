@@ -6,6 +6,15 @@ public class UnifiedActionRequest {
     private String lat;
     private String lon;
     private String type;
+    private String clientTime;
+
+    public String getClientTime() {
+        return clientTime;
+    }
+
+    public void setClientTime(String clientTime) {
+        this.clientTime = clientTime;
+    }
 
     public String getType() {
         return type;

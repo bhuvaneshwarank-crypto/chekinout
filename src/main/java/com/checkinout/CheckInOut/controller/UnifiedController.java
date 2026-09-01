@@ -36,13 +36,20 @@ public class UnifiedController {
         if (request.getPassword() != null && !request.getPassword().isEmpty()) {
             // If password is provided, it's a login attempt
             return handleLogin(request);
-        } else if (request.getLat() != null && !request.getLat().isEmpty()) {
-            // If latitude is provided but no password, it's an attendance toggle
+        } else if (isAttendanceRequest(request)) {
+            // If any attendance field is provided but no password, it's an attendance toggle
             return handleAttendance(request);
         } else {
             // If neither, treat as logout
             return handleLogout(request);
         }
+    }
+
+    private boolean isAttendanceRequest(UnifiedActionRequest request) {
+        return (request.getLat() != null && !request.getLat().trim().isEmpty()) ||
+               (request.getLon() != null && !request.getLon().trim().isEmpty()) ||
+               (request.getType() != null && !request.getType().trim().isEmpty()) ||
+               (request.getClientTime() != null && !request.getClientTime().trim().isEmpty());
     }
 
     private ResponseEntity<?> handleLogin(UnifiedActionRequest request) {
@@ -70,48 +77,68 @@ public class UnifiedController {
 
     private ResponseEntity<?> handleAttendance(UnifiedActionRequest request) {
         if (!isAuthenticated()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Unauthorized. Please provide a valid Bearer token.");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body("Unauthorized. Please provide a valid Bearer token.");
         }
 
-        UserDetailsImpl userDetails = (UserDetailsImpl) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        if (request.getLat() == null || request.getLat().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body("Error: 'lat' is required.");
+        }
+        if (request.getLon() == null || request.getLon().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body("Error: 'lon' is required.");
+        }
+        if (request.getType() == null || request.getType().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body("Error: 'type' is required.");
+        }
+        if (request.getClientTime() == null || request.getClientTime().trim().isEmpty()) {
+            return ResponseEntity.badRequest().body("Error: 'clientTime' is required.");
+        }
+
+        UserDetailsImpl userDetails = (UserDetailsImpl) SecurityContextHolder.getContext().getAuthentication()
+                .getPrincipal();
         String emailId = userDetails.getUsername();
 
         String result = attendanceService.handleAttendanceToggle(
                 emailId,
                 request.getLat(),
                 request.getLon(),
-                request.getType()
-        );
+                request.getType(),
+                request.getClientTime());
 
         return ResponseEntity.ok(result);
     }
 
     // @GetMapping("/status")
     // public ResponseEntity<?> getStatus() {
-    //     if (!isAuthenticated()) {
-    //         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Unauthorized. Please provide a valid Bearer token.");
-    //     }
-        
-    //     UserDetailsImpl userDetails = (UserDetailsImpl) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
-    //     String emailId = userDetails.getUsername();
-        
-    //     return ResponseEntity.ok(attendanceService.getCurrentStatus(emailId));
+    // if (!isAuthenticated()) {
+    // return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Unauthorized.
+    // Please provide a valid Bearer token.");
+    // }
+
+    // UserDetailsImpl userDetails = (UserDetailsImpl)
+    // SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+    // String emailId = userDetails.getUsername();
+
+    // return ResponseEntity.ok(attendanceService.getCurrentStatus(emailId));
     // }
 
     private ResponseEntity<?> handleHistory(UnifiedActionRequest request) {
         if (!isAuthenticated()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Unauthorized. Please provide a valid Bearer token.");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body("Unauthorized. Please provide a valid Bearer token.");
         }
-        
-        UserDetailsImpl userDetails = (UserDetailsImpl) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+
+        UserDetailsImpl userDetails = (UserDetailsImpl) SecurityContextHolder.getContext().getAuthentication()
+                .getPrincipal();
         String emailId = userDetails.getUsername();
-        
+
         return ResponseEntity.ok(attendanceService.getHistory(emailId));
     }
 
     private ResponseEntity<?> handleLogout(UnifiedActionRequest request) {
         if (!isAuthenticated()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Unauthorized. Please provide a valid Bearer token.");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body("Unauthorized. Please provide a valid Bearer token.");
         }
         // Since JWT is stateless, the client should discard the token.
         return ResponseEntity.ok("Logout successful. Please remove your token on the client side.");
